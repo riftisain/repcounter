@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="RepClock">
+  <meta name="theme-color" content="#000000">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23000'/%3E%3Ctext x='90' y='115' font-size='90' text-anchor='middle' font-family='system-ui'%3E🏋️%3C/text%3E%3C/svg%3E">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>RepClock</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+:root {
+–bg: #000;
+–surface: #1c1c1e;
+–surface2: #2c2c2e;
+–separator: #38383a;
+–text: #fff;
+–text-secondary: #8e8e93;
+–text-tertiary: #48484a;
+–accent: #ff9f0a;
+–accent-dim: rgba(255,159,10,0.18);
+–red: #ff453a;
+–green: #30d158;
+–radius: 13px;
+–font: -apple-system, ‘SF Pro Display’, ‘Helvetica Neue’, sans-serif;
+}
+
+body {
+background: var(–bg);
+color: var(–text);
+font-family: var(–font);
+min-height: 100vh;
+max-width: 430px;
+margin: 0 auto;
+position: relative;
+overflow-x: hidden;
+}
+
+/* NAV BAR */
+.nav-bar {
+display: flex;
+justify-content: space-between;
+align-items: flex-end;
+padding: 8px 20px 16px;
+}
+.nav-edit {
+font-size: 17px;
+color: var(–accent);
+font-weight: 400;
+cursor: pointer;
+user-select: none;
+}
+.nav-title {
+font-size: 34px;
+font-weight: 700;
+letter-spacing: -0.5px;
+}
+.nav-add {
+width: 30px;
+height: 30px;
+background: var(–accent-dim);
+border-radius: 50%;
+display: flex;
+align-items: center;
+justify-content: center;
+cursor: pointer;
+transition: transform 0.12s, background 0.12s;
+user-select: none;
+}
+.nav-add:active { transform: scale(0.88); background: rgba(255,159,10,0.3); }
+.nav-add svg { width: 16px; height: 16px; fill: var(–accent); }
+
+/* SECTION HEADER */
+.section-header {
+padding: 0 20px 8px;
+font-size: 20px;
+font-weight: 600;
+color: var(–text);
+letter-spacing: -0.3px;
+}
+
+/* LIST */
+.list-container {
+margin: 0 16px 24px;
+background: var(–surface);
+border-radius: var(–radius);
+overflow: hidden;
+}
+
+.set-row {
+display: flex;
+align-items: center;
+padding: 14px 16px;
+border-bottom: 1px solid var(–separator);
+position: relative;
+transition: background 0.1s;
+min-height: 74px;
+}
+.set-row:last-child { border-bottom: none; }
+.set-row.edit-mode { padding-left: 44px; }
+
+/* DELETE INDICATOR (edit mode) */
+.delete-indicator {
+position: absolute;
+left: 12px;
+width: 24px;
+height: 24px;
+background: var(–red);
+border-radius: 50%;
+display: flex;
+align-items: center;
+justify-content: center;
+cursor: pointer;
+transform: translateX(-40px) rotate(0deg);
+transition: transform 0.25s cubic-bezier(0.34,1.56,0.64,1);
+opacity: 0;
+z-index: 2;
+}
+.delete-indicator.visible {
+transform: translateX(0);
+opacity: 1;
+}
+.delete-indicator svg { width: 12px; height: 12px; fill: #fff; }
+
+/* SET INFO */
+.set-info {
+flex: 1;
+min-width: 0;
+}
+.set-count {
+font-size: 52px;
+font-weight: 200;
+letter-spacing: -2px;
+color: var(–text);
+line-height: 1;
+font-variant-numeric: tabular-nums;
+}
+.set-count.zero { color: var(–text-secondary); }
+.set-count .unit {
+font-size: 18px;
+font-weight: 400;
+color: var(–text-secondary);
+letter-spacing: -0.2px;
+margin-left: 4px;
+vertical-align: middle;
+font-variant-numeric: normal;
+}
+.set-name {
+font-size: 15px;
+color: var(–text-secondary);
+margin-top: 2px;
+white-space: nowrap;
+overflow: hidden;
+text-overflow: ellipsis;
+}
+
+/* REP BUTTON (toggle-style) */
+.rep-btn-wrap {
+display: flex;
+flex-direction: column;
+align-items: center;
+gap: 4px;
+flex-shrink: 0;
+}
+.rep-btn {
+width: 51px;
+height: 31px;
+border-radius: 16px;
+background: var(–green);
+border: none;
+cursor: pointer;
+position: relative;
+transition: background 0.15s;
+user-select: none;
+-webkit-user-select: none;
+}
+.rep-btn.zero-state { background: var(–surface2); }
+.rep-btn:active { filter: brightness(0.85); }
+.rep-btn-inner {
+position: absolute;
+left: 2px;
+top: 2px;
+width: 27px;
+height: 27px;
+background: #fff;
+border-radius: 50%;
+box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+display: flex;
+align-items: center;
+justify-content: center;
+transition: left 0.15s;
+font-size: 11px;
+font-weight: 700;
+color: var(–green);
+}
+.rep-btn.zero-state .rep-btn-inner {
+left: 2px;
+color: var(–text-secondary);
+}
+.rep-btn:not(.zero-state) .rep-btn-inner {
+left: 22px;
+}
+.rep-btn-label {
+font-size: 11px;
+color: var(–text-tertiary);
+text-align: center;
+letter-spacing: 0.2px;
+}
+
+/* EMPTY STATE */
+.empty-state {
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+padding: 60px 40px;
+gap: 12px;
+color: var(–text-secondary);
+}
+.empty-icon {
+width: 60px;
+height: 60px;
+background: var(–surface2);
+border-radius: 50%;
+display: flex;
+align-items: center;
+justify-content: center;
+margin-bottom: 4px;
+}
+.empty-icon svg { width: 28px; height: 28px; fill: var(–text-secondary); }
+.empty-title { font-size: 20px; font-weight: 600; color: var(–text); }
+.empty-sub { font-size: 15px; color: var(–text-secondary); text-align: center; line-height: 1.4; }
+
+/* ========== MODAL ========== */
+.modal-overlay {
+position: fixed;
+inset: 0;
+background: rgba(0,0,0,0.5);
+z-index: 100;
+display: flex;
+align-items: flex-end;
+opacity: 0;
+pointer-events: none;
+transition: opacity 0.28s;
+}
+.modal-overlay.open {
+opacity: 1;
+pointer-events: all;
+}
+.modal-sheet {
+width: 100%;
+max-width: 430px;
+margin: 0 auto;
+background: var(–surface);
+border-radius: 12px 12px 0 0;
+transform: translateY(100%);
+transition: transform 0.32s cubic-bezier(0.32,0.72,0,1);
+overflow: hidden;
+}
+.modal-overlay.open .modal-sheet {
+transform: translateY(0);
+}
+
+.modal-handle {
+display: flex;
+justify-content: center;
+padding: 10px 0 0;
+}
+.modal-handle-bar {
+width: 36px;
+height: 4px;
+background: var(–separator);
+border-radius: 2px;
+}
+
+.modal-header {
+display: flex;
+justify-content: space-between;
+align-items: center;
+padding: 12px 20px 16px;
+border-bottom: 1px solid var(–separator);
+}
+.modal-cancel {
+font-size: 17px;
+color: var(–accent);
+cursor: pointer;
+user-select: none;
+}
+.modal-title-text {
+font-size: 17px;
+font-weight: 600;
+}
+.modal-save {
+font-size: 17px;
+font-weight: 600;
+color: var(–accent);
+cursor: pointer;
+user-select: none;
+}
+
+.modal-body { padding: 0 0 32px; }
+
+.modal-field {
+display: flex;
+align-items: center;
+padding: 14px 20px;
+border-bottom: 1px solid var(–separator);
+background: var(–surface);
+gap: 12px;
+}
+.modal-field-label {
+font-size: 17px;
+color: var(–text);
+flex-shrink: 0;
+width: 80px;
+}
+.modal-field input {
+flex: 1;
+background: transparent;
+border: none;
+outline: none;
+font-size: 17px;
+color: var(–text);
+font-family: var(–font);
+text-align: right;
+}
+.modal-field input::placeholder { color: var(–text-tertiary); }
+
+.modal-section-header {
+padding: 22px 20px 8px;
+font-size: 13px;
+font-weight: 400;
+color: var(–text-secondary);
+text-transform: uppercase;
+letter-spacing: 0.6px;
+}
+
+/* ========== COUNT EDIT POPOVER ========== */
+.count-popover {
+position: fixed;
+z-index: 200;
+background: var(–surface2);
+border-radius: 14px;
+padding: 0;
+box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+width: 220px;
+transform: scale(0.85);
+opacity: 0;
+pointer-events: none;
+transition: opacity 0.18s, transform 0.18s cubic-bezier(0.34,1.56,0.64,1);
+overflow: hidden;
+}
+.count-popover.open {
+opacity: 1;
+transform: scale(1);
+pointer-events: all;
+}
+.popover-title {
+font-size: 13px;
+color: var(–text-secondary);
+text-align: center;
+padding: 12px 16px 8px;
+letter-spacing: 0.2px;
+}
+.popover-input-wrap {
+display: flex;
+align-items: center;
+justify-content: center;
+padding: 4px 16px 12px;
+gap: 8px;
+}
+.popover-input {
+background: var(–surface);
+border: 1.5px solid var(–accent);
+border-radius: 8px;
+color: var(–text);
+font-size: 28px;
+font-weight: 200;
+font-family: var(–font);
+text-align: center;
+width: 100px;
+padding: 6px 8px;
+outline: none;
+font-variant-numeric: tabular-nums;
+}
+.popover-input:focus { border-color: var(–accent); }
+.popover-divider { height: 1px; background: var(–separator); }
+.popover-actions {
+display: flex;
+}
+.popover-btn {
+flex: 1;
+padding: 13px;
+font-size: 17px;
+font-family: var(–font);
+background: transparent;
+border: none;
+color: var(–accent);
+cursor: pointer;
+transition: background 0.1s;
+user-select: none;
+}
+.popover-btn:active { background: rgba(255,255,255,0.06); }
+.popover-btn.reset { color: var(–red); }
+.popover-btn.set-btn { font-weight: 600; }
+.popover-btn-divider { width: 1px; background: var(–separator); }
+
+/* ========== TOAST ========== */
+.toast {
+position: fixed;
+bottom: 32px;
+left: 50%;
+transform: translateX(-50%) translateY(20px);
+background: rgba(58,58,60,0.95);
+color: #fff;
+font-size: 15px;
+font-weight: 500;
+padding: 10px 20px;
+border-radius: 20px;
+opacity: 0;
+pointer-events: none;
+transition: opacity 0.2s, transform 0.2s;
+white-space: nowrap;
+z-index: 500;
+backdrop-filter: blur(8px);
+}
+.toast.show {
+opacity: 1;
+transform: translateX(-50%) translateY(0);
+}
+
+/* Animations */
+@keyframes rowIn {
+from { opacity: 0; transform: translateX(20px); }
+to   { opacity: 1; transform: translateX(0); }
+}
+.set-row { animation: rowIn 0.25s ease; }
+
+@keyframes countPop {
+0%   { transform: scale(1); }
+40%  { transform: scale(1.12); }
+100% { transform: scale(1); }
+}
+.count-pop { animation: countPop 0.2s ease; }
+
+/* Delete swipe reveal */
+.delete-action {
+display: none;
+position: absolute;
+right: 0;
+top: 0;
+height: 100%;
+background: var(–red);
+align-items: center;
+padding: 0 22px;
+font-size: 16px;
+font-weight: 600;
+color: #fff;
+cursor: pointer;
+user-select: none;
+z-index: 1;
+border-radius: 0 var(–radius) var(–radius) 0;
+}
+
+/* Scroll */
+.scroll-area {
+padding-bottom: 80px;
+overflow-y: auto;
+-webkit-overflow-scrolling: touch;
+}
+</style>
+
+</head>
+<body>
+
+</div>
+
+<!-- NAV BAR -->
+
+<div class="nav-bar">
+  <span class="nav-edit" id="editBtn">Edit</span>
+  <span class="nav-title">Sets</span>
+  <div class="nav-add" id="addBtn">
+    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="#ff9f0a" stroke-width="2.5" stroke-linecap="round" fill="none"/></svg>
+  </div>
+</div>
+
+<!-- SCROLL AREA -->
+
+<div class="scroll-area" id="scrollArea">
+  <div id="listArea"></div>
+</div>
+
+<!-- ADD/EDIT MODAL -->
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal-sheet">
+    <div class="modal-handle"><div class="modal-handle-bar"></div></div>
+    <div class="modal-header">
+      <span class="modal-cancel" id="modalCancel">Cancel</span>
+      <span class="modal-title-text" id="modalTitleText">Add Rep Counter</span>
+      <span class="modal-save" id="modalSave">Add</span>
+    </div>
+    <div class="modal-body">
+      <div class="modal-section-header">LABEL</div>
+      <div class="modal-field">
+        <label class="modal-field-label" for="nameInput">Name</label>
+        <input type="text" id="nameInput" placeholder="e.g. Push-ups" maxlength="30" autocomplete="off"/>
+      </div>
+      <div class="modal-section-header">STARTING COUNT</div>
+      <div class="modal-field">
+        <label class="modal-field-label" for="startInput">Reps</label>
+        <input type="number" id="startInput" placeholder="0" min="0" max="9999"/>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- COUNT EDIT POPOVER -->
+
+<div class="count-popover" id="countPopover">
+  <div class="popover-title">Edit Rep Count</div>
+  <div class="popover-input-wrap">
+    <input type="number" class="popover-input" id="popoverInput" min="0" max="9999" inputmode="numeric"/>
+  </div>
+  <div class="popover-divider"></div>
+  <div class="popover-actions">
+    <button class="popover-btn reset" id="popoverReset">Reset</button>
+    <div class="popover-btn-divider"></div>
+    <button class="popover-btn set-btn" id="popoverSet">Set</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────────
+let sets = JSON.parse(localStorage.getItem('repsets') || '[]');
+if (!sets.length) {
+  sets = [
+    { id: uid(), name: 'Push-ups',   count: 0 },
+    { id: uid(), name: 'Pull-ups',   count: 0 },
+    { id: uid(), name: 'Squats',     count: 0 },
+  ];
+  save();
+}
+
+let editMode = false;
+let modalMode = null; // 'add' | 'edit'
+let editingId = null;
+
+// popover
+let popoverTargetId = null;
+let holdTimer = null;
+let holdFired = false;
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+function save() { localStorage.setItem('repsets', JSON.stringify(sets)); }
+
+// ─── STATUS TIME ─────────────────────────────────────────────
+
+
+// ─── RENDER ──────────────────────────────────────────────────
+function render() {
+  const area = document.getElementById('listArea');
+  area.innerHTML = '';
+
+  if (!sets.length) {
+    area.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">
+          <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 11h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/></svg>
+        </div>
+        <div class="empty-title">No Rep Counters</div>
+        <div class="empty-sub">Tap <strong>+</strong> to add your first exercise set.</div>
+      </div>`;
+    return;
+  }
+
+  // Group label
+  const hdr = document.createElement('div');
+  hdr.className = 'section-header';
+  hdr.textContent = 'MY SETS';
+  area.appendChild(hdr);
+
+  const container = document.createElement('div');
+  container.className = 'list-container';
+
+  sets.forEach(s => {
+    const row = document.createElement('div');
+    row.className = 'set-row' + (editMode ? ' edit-mode' : '');
+    row.dataset.id = s.id;
+
+    // delete indicator
+    const del = document.createElement('div');
+    del.className = 'delete-indicator' + (editMode ? ' visible' : '');
+    del.innerHTML = `<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="2" rx="1"/></svg>`;
+    del.addEventListener('click', () => confirmDelete(s.id));
+    row.appendChild(del);
+
+    // info
+    const info = document.createElement('div');
+    info.className = 'set-info';
+    info.style.cursor = editMode ? 'pointer' : 'default';
+    if (editMode) info.addEventListener('click', () => openEditModal(s.id));
+
+    const countEl = document.createElement('div');
+    countEl.className = 'set-count' + (s.count === 0 ? ' zero' : '');
+    countEl.id = `count-${s.id}`;
+    countEl.innerHTML = `${s.count}<span class="unit">reps</span>`;
+
+    const nameEl = document.createElement('div');
+    nameEl.className = 'set-name';
+    nameEl.textContent = s.name || 'Unnamed Set';
+
+    info.appendChild(countEl);
+    info.appendChild(nameEl);
+    row.appendChild(info);
+
+    // toggle-style rep button (right side)
+    if (!editMode) {
+      const btnWrap = document.createElement('div');
+      btnWrap.className = 'rep-btn-wrap';
+
+      const btn = document.createElement('button');
+      btn.className = 'rep-btn' + (s.count === 0 ? ' zero-state' : '');
+      btn.id = `btn-${s.id}`;
+      btn.innerHTML = `<div class="rep-btn-inner">+1</div>`;
+
+      // --- touch/mouse for hold detection ---
+      let isTouching = false;
+      btn.addEventListener('touchstart', e => {
+        isTouching = true;
+        startHold(e, s.id, btn);
+      }, { passive: true });
+      btn.addEventListener('touchend', e => {
+        e.preventDefault(); // block synthetic mouseup/click
+        endHold(e, s.id);
+        setTimeout(() => { isTouching = false; }, 300);
+      });
+      btn.addEventListener('touchcancel', () => {
+        cancelHold();
+        isTouching = false;
+      });
+      btn.addEventListener('mousedown', e => { if (!isTouching) startHold(e, s.id, btn); });
+      btn.addEventListener('mouseup', e => { if (!isTouching) endHold(e, s.id); });
+      btn.addEventListener('mouseleave', cancelHold);
+      btn.addEventListener('contextmenu', e => e.preventDefault());
+
+      const label = document.createElement('div');
+      label.className = 'rep-btn-label';
+      label.textContent = 'Hold to edit';
+
+      btnWrap.appendChild(btn);
+      btnWrap.appendChild(label);
+      row.appendChild(btnWrap);
+    } else {
+      // show chevron in edit mode
+      const chevron = document.createElement('div');
+      chevron.innerHTML = `<svg width="8" height="14" viewBox="0 0 8 14" fill="none">
+        <path d="M1 1l6 6-6 6" stroke="#48484a" stroke-width="2" stroke-linecap="round"/>
+      </svg>`;
+      chevron.style.marginLeft = '8px';
+      row.appendChild(chevron);
+    }
+
+    container.appendChild(row);
+  });
+
+  area.appendChild(container);
+}
+
+// ─── HOLD DETECTION ──────────────────────────────────────────
+function startHold(e, id, btn) {
+  holdFired = false;
+  holdTimer = setTimeout(() => {
+    holdFired = true;
+    openCountPopover(id, btn);
+  }, 500);
+}
+function cancelHold() {
+  clearTimeout(holdTimer);
+  holdTimer = null;
+}
+function endHold(e, id) {
+  clearTimeout(holdTimer);
+  if (!holdFired) incrementRep(id);
+  holdFired = false;
+}
+
+// ─── INCREMENT ────────────────────────────────────────────────
+function incrementRep(id) {
+  const s = sets.find(x => x.id === id);
+  if (!s) return;
+  s.count++;
+  save();
+
+  // animate count
+  const countEl = document.getElementById(`count-${id}`);
+  const btn = document.getElementById(`btn-${id}`);
+  if (countEl) {
+    countEl.innerHTML = `${s.count}<span class="unit">reps</span>`;
+    countEl.classList.remove('zero');
+    countEl.classList.remove('count-pop');
+    void countEl.offsetWidth; // reflow
+    countEl.classList.add('count-pop');
+  }
+  if (btn) {
+    btn.classList.remove('zero-state');
+  }
+}
+
+// ─── COUNT POPOVER ───────────────────────────────────────────
+const popover = document.getElementById('countPopover');
+const popInput = document.getElementById('popoverInput');
+
+function openCountPopover(id, btn) {
+  popoverTargetId = id;
+  const s = sets.find(x => x.id === id);
+  popInput.value = s ? s.count : 0;
+
+  // position near button
+  const rect = btn.getBoundingClientRect();
+  const pw = 220;
+  let left = rect.left + rect.width/2 - pw/2;
+  left = Math.max(8, Math.min(left, window.innerWidth - pw - 8));
+  let top = rect.top - 160;
+  if (top < 60) top = rect.bottom + 12;
+
+  popover.style.left = left + 'px';
+  popover.style.top = top + 'px';
+  popover.classList.add('open');
+
+  setTimeout(() => popInput.focus(), 100);
+}
+
+function closePopover() {
+  popover.classList.remove('open');
+  popoverTargetId = null;
+}
+
+document.getElementById('popoverSet').addEventListener('click', () => {
+  if (popoverTargetId == null) return;
+  const val = parseInt(popInput.value);
+  if (isNaN(val) || val < 0) { showToast('Enter a valid number'); return; }
+  const s = sets.find(x => x.id === popoverTargetId);
+  if (s) { s.count = Math.min(val, 9999); save(); }
+  closePopover();
+  render();
+});
+
+document.getElementById('popoverReset').addEventListener('click', () => {
+  if (popoverTargetId == null) return;
+  const s = sets.find(x => x.id === popoverTargetId);
+  if (s) { s.count = 0; save(); }
+  closePopover();
+  render();
+  showToast(`${s ? s.name : 'Set'} reset to 0`);
+});
+
+popInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('popoverSet').click();
+  if (e.key === 'Escape') closePopover();
+});
+
+document.addEventListener('click', e => {
+  if (popover.classList.contains('open') &&
+      !popover.contains(e.target) &&
+      !e.target.closest('.rep-btn')) {
+    closePopover();
+  }
+});
+
+// ─── EDIT MODE ───────────────────────────────────────────────
+document.getElementById('editBtn').addEventListener('click', () => {
+  editMode = !editMode;
+  document.getElementById('editBtn').textContent = editMode ? 'Done' : 'Edit';
+  render();
+});
+
+// ─── ADD MODAL ───────────────────────────────────────────────
+function openAddModal() {
+  modalMode = 'add';
+  editingId = null;
+  document.getElementById('modalTitleText').textContent = 'Add Rep Counter';
+  document.getElementById('modalSave').textContent = 'Add';
+  document.getElementById('nameInput').value = '';
+  document.getElementById('startInput').value = '';
+  document.getElementById('modalOverlay').classList.add('open');
+  setTimeout(() => document.getElementById('nameInput').focus(), 350);
+}
+
+function openEditModal(id) {
+  const s = sets.find(x => x.id === id);
+  if (!s) return;
+  modalMode = 'edit';
+  editingId = id;
+  document.getElementById('modalTitleText').textContent = 'Edit Set';
+  document.getElementById('modalSave').textContent = 'Save';
+  document.getElementById('nameInput').value = s.name;
+  document.getElementById('startInput').value = s.count;
+  document.getElementById('modalOverlay').classList.add('open');
+  setTimeout(() => document.getElementById('nameInput').focus(), 350);
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('open');
+}
+
+document.getElementById('addBtn').addEventListener('click', openAddModal);
+document.getElementById('modalCancel').addEventListener('click', closeModal);
+document.getElementById('modalOverlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('modalOverlay')) closeModal();
+});
+
+document.getElementById('modalSave').addEventListener('click', () => {
+  const name = document.getElementById('nameInput').value.trim() || 'Unnamed Set';
+  const startVal = parseInt(document.getElementById('startInput').value) || 0;
+  if (modalMode === 'add') {
+    sets.push({ id: uid(), name, count: Math.max(0, startVal) });
+    showToast(`"${name}" added`);
+  } else if (modalMode === 'edit' && editingId) {
+    const s = sets.find(x => x.id === editingId);
+    if (s) { s.name = name; s.count = Math.max(0, startVal); }
+  }
+  save();
+  closeModal();
+  render();
+});
+
+// ─── DELETE ──────────────────────────────────────────────────
+let pendingDeleteId = null;
+
+function confirmDelete(id) {
+  if (pendingDeleteId === id) {
+    const s = sets.find(x => x.id === id);
+    const name = s ? s.name : 'Set';
+    sets = sets.filter(x => x.id !== id);
+    save();
+    pendingDeleteId = null;
+    render();
+    showToast('"' + name + '" deleted');
+    return;
+  }
+  pendingDeleteId = id;
+  const row = document.querySelector('.set-row[data-id="' + id + '"]');
+  if (!row) return;
+  const indicator = row.querySelector('.delete-indicator');
+  if (indicator) {
+    indicator.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
+  }
+  const confirmBtn = document.createElement('button');
+  confirmBtn.textContent = 'Delete';
+  confirmBtn.style.cssText = 'background:#ff453a;color:#fff;border:none;border-radius:8px;font-size:15px;font-weight:600;font-family:var(--font);padding:8px 14px;cursor:pointer;flex-shrink:0;margin-left:8px;';
+  confirmBtn.addEventListener('click', () => confirmDelete(id));
+  row.appendChild(confirmBtn);
+  setTimeout(() => {
+    if (pendingDeleteId === id) { pendingDeleteId = null; render(); }
+  }, 3000);
+}
+
+// ─── TOAST ───────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// ─── INIT ────────────────────────────────────────────────────
+render();
+</script>
+
+</body>
+</html>
